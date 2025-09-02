@@ -1,13 +1,13 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
-from models import TodoClassificationRequest, TodoClassificationResponse
-from openai_service import get_classifier
+from models import PersonalInfoParseRequest, PersonalInfoParseResponse
+from groq_service import get_parser
 
-app = FastAPI(title="Movies API", version="v1", docs_url="/swagger", redoc_url="/redoc")
-app.title = "Movies API"
+app = FastAPI(title="Personal Info API", version="v1", docs_url="/swagger", redoc_url="/redoc")
+app.title = "Personal Info API"
 app.version = "v1"
-app.description = "Movies API with Todo Classification"
+app.description = "Personal Information Parsing API"
 
 # Configure CORS to allow all origins
 app.add_middleware(
@@ -23,23 +23,18 @@ app.add_middleware(
 async def redirect_to_swagger():
     return RedirectResponse(url="/swagger")
 
-# Todo classification endpoint
-@app.post("/api/todos/classify", response_model=TodoClassificationResponse)
-async def classify_todo(request: TodoClassificationRequest):
+# Personal info parsing endpoint
+@app.post("/api/personal-info/parse", response_model=PersonalInfoParseResponse)
+async def parse_personal_info(request: PersonalInfoParseRequest):
     """
-    Classify a todo item description into one of the categories: Work, Home, or Other.
-    Uses OpenAI API for classification.
+    Parse personal information from text input.
+    Uses Groq API to extract structured data from unstructured text.
     """
     try:
-        classifier = get_classifier()
-        category, confidence = await classifier.classify_todo(request.description)
-        
-        return TodoClassificationResponse(
-            description=request.description,
-            category=category,
-            confidence=confidence
-        )
+        parser = get_parser()
+        result = await parser.parse_personal_info(request.input_text)
+        return result
     except ValueError as e:
         raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Classification failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Parsing failed: {str(e)}")

@@ -1,83 +1,204 @@
 'use client'
 
-import { useState } from "react";
-import { useGetTodosQuery, useCreateTodoMutation, useUpdateTodoMutation, useDeleteTodoMutation } from "@/store/api/enhanced/todos";
+import { useState, useEffect } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export default function TodosPage() {
-    const { data: todos, isLoading, isError } = useGetTodosQuery();
-    const [createTodo] = useCreateTodoMutation();
-    const [updateTodo] = useUpdateTodoMutation();
-    const [deleteTodo] = useDeleteTodoMutation();
-    const [newTodoTitle, setNewTodoTitle] = useState("");
+interface PersonalInfo {
+    id: number;
+    name?: string;
+    street?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    zipCode?: string;
+    phoneNumber?: string;
+    createdAt: string;
+}
 
-    if (isLoading) {
-        return <div>Loading...</div>;
-    }
+export default function PersonalInfoPage() {
+    const [personalInfos, setPersonalInfos] = useState<PersonalInfo[]>([]);
+    const [inputText, setInputText] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
+    const [selectedInfo, setSelectedInfo] = useState<PersonalInfo | null>(null);
 
-    if (isError || !todos) {
-        return <div>Error loading todos.</div>;
-    }
+    const handleParseAndCreate = async () => {
+        if (!inputText.trim()) return;
+        
+        setIsLoading(true);
+        try {
+            const response = await fetch('http://localhost:5518/api/personal-info', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ inputText: inputText }),
+            });
+            
+            if (response.ok) {
+                // Refresh the list
+                loadPersonalInfos();
+                setInputText("");
+            }
+        } catch (error) {
+            console.error('Error creating personal info:', error);
+        }
+        setIsLoading(false);
+    };
 
-    const handleCreateTodo = () => {
-        if (newTodoTitle.trim()) {
-            createTodo({ createTodoCommand: { title: newTodoTitle } });
-            setNewTodoTitle("");
+    const loadPersonalInfos = async () => {
+        try {
+            const response = await fetch('http://localhost:5518/api/personal-info');
+            if (response.ok) {
+                const data = await response.json();
+                setPersonalInfos(data);
+            }
+        } catch (error) {
+            console.error('Error loading personal infos:', error);
         }
     };
 
+    const handleDelete = async (id: number) => {
+        try {
+            const response = await fetch(`http://localhost:5518/api/personal-info/${id}`, {
+                method: 'DELETE',
+            });
+            if (response.ok) {
+                loadPersonalInfos();
+            }
+        } catch (error) {
+            console.error('Error deleting personal info:', error);
+        }
+    };
+
+    const handleViewDetails = async (id: number) => {
+        try {
+            const response = await fetch(`http://localhost:5518/api/personal-info/${id}`);
+            if (response.ok) {
+                const data = await response.json();
+                setSelectedInfo(data);
+            }
+        } catch (error) {
+            console.error('Error loading personal info details:', error);
+        }
+    };
+
+    // Load data on component mount
+    useEffect(() => {
+        loadPersonalInfos();
+    }, []);
+
     return (
         <div className="container mx-auto p-4">
-            <h1 className="text-2xl font-bold mb-4">Todos</h1>
-            <div className="flex w-full max-w-sm items-center space-x-2 mb-4">
-                <Input
-                    type="text"
-                    placeholder="Add a new todo"
-                    value={newTodoTitle}
-                    onChange={(e) => setNewTodoTitle(e.target.value)}
-                />
-                <Button onClick={handleCreateTodo}>Add Todo</Button>
-            </div>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="w-[50px]">Complete</TableHead>
-                        <TableHead>Title</TableHead>
-                        <TableHead className="w-[150px]">Category</TableHead>
-                        <TableHead className="w-[100px]">Actions</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {todos.map((todo) => (
-                        <TableRow key={todo.id}>
-                            <TableCell>
-                                <Checkbox
-                                    checked={todo.isComplete!}
-                                    onCheckedChange={() => updateTodo({ id: todo.id!, updateTodoCommandDto: { title: todo.title ?? "", isComplete: !todo.isComplete } })}
-                                />
-                            </TableCell>
-                            <TableCell>{todo.title}</TableCell>
-                            <TableCell>
-                                {todo.category && (
-                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                        todo.category === 'Work' ? 'bg-blue-100 text-blue-800' :
-                                        todo.category === 'Home' ? 'bg-green-100 text-green-800' :
-                                        'bg-gray-100 text-gray-800'
-                                    }`}>
-                                        {todo.category}
-                                    </span>
-                                )}
-                            </TableCell>
-                            <TableCell>
-                                <Button variant="destructive" onClick={() => deleteTodo({ id: todo.id! })}>Delete</Button>
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
+            <h1 className="text-3xl font-bold mb-6">Personal Information Parser</h1>
+            
+            <Card className="mb-6">
+                <CardHeader>
+                    <CardTitle>Parse Personal Information</CardTitle>
+                    <CardDescription>
+                        Enter text containing personal information (name, address, phone, etc.) and the AI will extract and structure it.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-4">
+                        <Textarea
+                            placeholder="Example: My name is Jim Croce, I live in 2944 Monaco dr, Manchester, Colorado, USA, 92223. My phone number is 893-366-8888."
+                            value={inputText}
+                            onChange={(e) => setInputText(e.target.value)}
+                            rows={3}
+                        />
+                        <Button 
+                            onClick={handleParseAndCreate} 
+                            disabled={isLoading || !inputText.trim()}
+                        >
+                            {isLoading ? "Processing..." : "Parse & Save"}
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Stored Personal Information</CardTitle>
+                    <CardDescription>
+                        Click &quot;View Details&quot; to see the full parsed information for any record.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {personalInfos.length === 0 ? (
+                        <p className="text-gray-500">No personal information stored yet. Try parsing some text above!</p>
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>ID</TableHead>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>City</TableHead>
+                                    <TableHead>Phone</TableHead>
+                                    <TableHead>Created</TableHead>
+                                    <TableHead>Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {personalInfos.map((info) => (
+                                    <TableRow key={info.id}>
+                                        <TableCell>{info.id}</TableCell>
+                                        <TableCell>{info.name || '-'}</TableCell>
+                                        <TableCell>{info.city || '-'}</TableCell>
+                                        <TableCell>{info.phoneNumber || '-'}</TableCell>
+                                        <TableCell>{new Date(info.createdAt).toLocaleDateString()}</TableCell>
+                                        <TableCell>
+                                            <div className="space-x-2">
+                                                <Button 
+                                                    variant="outline" 
+                                                    size="sm"
+                                                    onClick={() => handleViewDetails(info.id)}
+                                                >
+                                                    View Details
+                                                </Button>
+                                                <Button 
+                                                    variant="destructive" 
+                                                    size="sm"
+                                                    onClick={() => handleDelete(info.id)}
+                                                >
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
+                </CardContent>
+            </Card>
+
+            {selectedInfo && (
+                <Card className="mt-6">
+                    <CardHeader>
+                        <CardTitle>Personal Information Details (ID: {selectedInfo.id})</CardTitle>
+                        <Button 
+                            variant="outline" 
+                            className="w-fit"
+                            onClick={() => setSelectedInfo(null)}
+                        >
+                            Close Details
+                        </Button>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div><strong>Name:</strong> {selectedInfo.name || 'Not provided'}</div>
+                            <div><strong>Street:</strong> {selectedInfo.street || 'Not provided'}</div>
+                            <div><strong>City:</strong> {selectedInfo.city || 'Not provided'}</div>
+                            <div><strong>State:</strong> {selectedInfo.state || 'Not provided'}</div>
+                            <div><strong>Country:</strong> {selectedInfo.country || 'Not provided'}</div>
+                            <div><strong>Zip Code:</strong> {selectedInfo.zipCode || 'Not provided'}</div>
+                            <div><strong>Phone:</strong> {selectedInfo.phoneNumber || 'Not provided'}</div>
+                            <div><strong>Created:</strong> {new Date(selectedInfo.createdAt).toLocaleString()}</div>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
         </div>
     );
 }
